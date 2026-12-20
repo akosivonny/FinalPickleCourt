@@ -7,8 +7,13 @@ the Laravel API or MySQL to work on Vercel.
 
 Local browser data is not shared across browsers or devices and can be removed by
 clearing the browser's site data. It is not suitable for secure authentication or
-shared production records. The first account registered in a browser is its
-administrator; subsequent accounts are customers.
+shared production records. Each browser gets a default admin account with the
+email `admin@pickleball.com`. In local development, set its password from the
+registration page on first use. On Vercel, admin sign-in is checked by a serverless
+function using the `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables; add
+them in the Vercel project settings, not as `VITE_` variables. New registrations
+are customers. Use a strong, unique admin password rather than `admin123` for a
+public deployment. Browser data is still not shared across browsers or devices.
 
 ## Run locally
 
@@ -31,4 +36,5 @@ php artisan serve
 Laravel reads its database connection from the local `.env` file. Do not commit
 that file. For an empty/new database, run `php artisan migrate`; do not use
 `migrate:fresh` if you need to preserve data. The current frontend does not call
-these API endpoints.
+these API endpoints. Vercel serverless functions use Vercel project environment
+variables; the local `.env` file is not deployed.

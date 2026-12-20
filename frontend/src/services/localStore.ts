@@ -1,14 +1,16 @@
 import type { AuthUser } from './api';
-import type { User, UserRole } from '../types';
+import type { User } from '../types';
 
 const usersKey = 'pickleballLocalUsers';
 const courtsKey = 'pickleballLocalCourts';
 const bookingsKey = 'pickleballLocalBookings';
 const passwordIterations = 120000;
+export const defaultAdminEmail = 'admin@pickleball.com';
 
 export interface LocalAccount extends User {
   passwordSalt: string;
   passwordHash: string;
+  passwordSetupRequired?: boolean;
 }
 
 export const readLocalCollection = <T>(key: string, label: string): T[] => {
@@ -35,6 +37,44 @@ export const writeLocalCollection = <T>(key: string, values: T[]) => {
 };
 
 const readAccounts = () => readLocalCollection<LocalAccount>(usersKey, 'accounts');
+
+export const ensureDefaultAdmin = () => {
+  const accounts = readAccounts();
+  const existingAdmin = accounts.find((account) => account.email.toLowerCase() === defaultAdminEmail);
+
+  if (existingAdmin) {
+    if (existingAdmin.role !== 'admin') {
+      writeLocalCollection(
+        usersKey,
+        accounts.map((account) => account.id === existingAdmin.id
+          ? { ...account, role: 'admin' }
+          : account),
+      );
+    }
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const account: LocalAccount = {
+    id: 'local-default-admin',
+    name: 'Administrator',
+    email: defaultAdminEmail,
+    role: 'admin',
+    status: 'active',
+    joinDate: now,
+    lastLogin: now,
+    passwordSalt: '',
+    passwordHash: '',
+    passwordSetupRequired: true,
+  };
+  writeLocalCollection(usersKey, [...accounts, account]);
+};
+
+export const isDefaultAdminSetupPending = () =>
+  readAccounts().some((account) => (
+    account.email.toLowerCase() === defaultAdminEmail
+    && (account.passwordSetupRequired || !account.passwordHash || !account.passwordSalt)
+  ));
 
 const toAuthUser = (account: LocalAccount): AuthUser => ({
   id: account.id,
@@ -124,27 +164,46 @@ export const registerLocalUser = async (details: {
   const passwordSalt = toBase64(salt);
   const passwordHash = await hashPassword(details.password, salt);
   const accounts = readAccounts();
+  const defaultAdmin = accounts.find((account) => account.email.toLowerCase() === email);
 
-  if (accounts.some((account) => account.email.toLowerCase() === email)) {
+  if (email === defaultAdminEmail && defaultAdmin && (
+    defaultAdmin.passwordSetupRequired || !defaultAdmin.passwordHash || !defaultAdmin.passwordSalt
+  )) {
+    const updatedAdmin: LocalAccount = {
+      ...defaultAdmin,
+      name,
+      passwordSalt,
+      passwordHash,
+      passwordSetupRequired: false,
+      lastLogin: new Date().toISOString(),
+    };
+    writeLocalCollection(
+      usersKey,
+      accounts.map((account) => account.id === defaultAdmin.id ? updatedAdmin : account),
+    );
+    return 'admin';
+  }
+
+  if (defaultAdmin || accounts.some((account) => account.email.toLowerCase() === email)) {
     throw new Error('An account with this email address already exists in this browser.');
   }
 
   const now = new Date().toISOString();
-  const role: UserRole = accounts.length === 0 ? 'admin' : 'customer';
   const account: LocalAccount = {
     id: crypto.randomUUID(),
     name,
     email,
-    role,
+    role: 'customer',
     status: 'active',
     joinDate: now,
     lastLogin: now,
     passwordSalt,
     passwordHash,
+    passwordSetupRequired: false,
   };
 
   writeLocalCollection(usersKey, [...accounts, account]);
-  return { user: toAuthUser(account), isFirstAccount: accounts.length === 0 };
+  return 'customer';
 };
 
 export const loginLocalUser = async (email: string, password: string) => {
@@ -152,6 +211,11 @@ export const loginLocalUser = async (email: string, password: string) => {
   const accounts = readAccounts();
   const account = accounts.find((item) => item.email.toLowerCase() === normalizedEmail);
 
+  if (account && (
+    account.passwordSetupRequired || !account.passwordHash || !account.passwordSalt
+  )) {
+    throw new Error('Set up the default admin password from the registration page first.');
+  }
   if (!account || !passwordsMatch(
     await hashPassword(password, fromBase64(account.passwordSalt)),
     account.passwordHash,

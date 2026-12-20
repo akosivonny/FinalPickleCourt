@@ -5,6 +5,10 @@
       "src": "frontend/package.json",
       "use": "@vercel/static-build",
       "config": { "distDir": "frontend/dist" }
+    },
+    {
+      "src": "api/admin-login.js",
+      "use": "@vercel/node"
     }
   ],
   "rewrites": [

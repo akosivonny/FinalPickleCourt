@@ -1,6 +1,13 @@
 import React, { createContext, useContext, useState } from 'react';
 import { AuthUser, clearAuthSession, readAuthSession, saveAuthSession } from '../services/api';
-import { getLocalUser, loginLocalUser, registerLocalUser } from '../services/localStore';
+import {
+  defaultAdminEmail,
+  ensureDefaultAdmin,
+  getLocalUser,
+  loginLocalUser,
+  registerLocalUser,
+} from '../services/localStore';
+import { UserRole } from '../types';
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -11,7 +18,7 @@ interface AuthContextType {
     email: string;
     password: string;
     passwordConfirmation: string;
-  }) => Promise<boolean>;
+  }) => Promise<UserRole>;
   logout: () => Promise<void>;
 }
 
@@ -35,11 +42,38 @@ const readLocalSessionUser = (): AuthUser | null => {
   };
 };
 
+const initializeLocalAuth = () => {
+  ensureDefaultAdmin();
+  return readLocalSessionUser();
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(readLocalSessionUser);
+  const [user, setUser] = useState<AuthUser | null>(initializeLocalAuth);
 
   const login = async (email: string, password: string, remember = true) => {
-    const authUser = await loginLocalUser(email, password);
+    const normalizedEmail = email.trim().toLowerCase();
+    let authUser: AuthUser;
+    if (import.meta.env.PROD && normalizedEmail === defaultAdminEmail) {
+      const response = await fetch('/api/admin-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalizedEmail, password }),
+      });
+      if (!response.ok) {
+        const result = await response.json() as { message?: string };
+        throw new Error(result.message || 'Admin sign-in failed.');
+      }
+
+      authUser = {
+        id: 'local-default-admin',
+        name: 'Administrator',
+        email: defaultAdminEmail,
+        role: 'admin',
+      };
+    } else {
+      authUser = await loginLocalUser(email, password);
+    }
+
     const session = {
       user: authUser,
       token: crypto.randomUUID(),
@@ -55,8 +89,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     password: string;
     passwordConfirmation: string;
   }) => {
-    const result = await registerLocalUser(userData);
-    return result.isFirstAccount;
+    if (import.meta.env.PROD && userData.email.trim().toLowerCase() === defaultAdminEmail) {
+      throw new Error('The default admin account is configured for sign-in, not registration.');
+    }
+    return registerLocalUser(userData);
   };
 
   const logout = async () => {
