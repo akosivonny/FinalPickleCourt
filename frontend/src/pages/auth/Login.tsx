@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import SportsTennisIcon from '@mui/icons-material/SportsTennis';
 import {
   Alert,
   Box,
@@ -14,6 +15,7 @@ import {
 import { Link as RouterLink } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiErrorMessage } from '../../services/api';
+import './Login.css';
 
 const Login = () => {
   const { login } = useAuth();
@@ -45,111 +47,138 @@ const Login = () => {
   };
 
   return (
-    <Box
-      component="main"
-      sx={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        px: 2,
-        py: 4,
-        bgcolor: '#f1f5f9',
-      }}
-    >
-      <Paper
-        elevation={0}
-        sx={{
-          width: '100%',
-          maxWidth: 400,
-          p: 3.5,
-          border: '1px solid #edf0f4',
-          borderRadius: 3,
-          boxShadow: '0 8px 18px rgba(16, 24, 40, 0.12)',
-        }}
-      >
-        <Typography component="h1" sx={{ color: '#00843d', fontSize: 26, fontWeight: 750 }}>
-          Pickleball Club
-        </Typography>
-        <Typography sx={{ color: '#7185a3', fontSize: 13, mt: 0.5, mb: 3.25 }}>
-          Sign in to manage bookings saved in this browser.
-        </Typography>
+    <Box component="main" className="login-page">
+      <Paper elevation={0} className="login-shell">
+        <Box component="section" className="login-welcome" aria-label="Pickleball Club welcome">
+          <Box className="login-brand">
+            <Box className="login-brand-mark" aria-hidden="true">
+              <SportsTennisIcon />
+            </Box>
+            <Typography component="span" className="login-brand-name">
+              Pickleball Club
+            </Typography>
+          </Box>
 
-        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          <Box className="login-welcome-copy">
+            <Typography component="h2" className="login-welcome-title">
+              Welcome back!
+            </Typography>
+            <Typography className="login-welcome-description">
+              Your next great game is just around the corner. Sign in to manage your bookings and
+              get back on the court.
+            </Typography>
+            <Box className="login-feature-pills" aria-label="Club features">
+              <span>Find a court</span>
+              <span>Book a game</span>
+              <span>Play more</span>
+            </Box>
+          </Box>
 
-        <Box component="form" onSubmit={handleSubmit}>
-          <Typography component="label" htmlFor="email" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
-            Email address
-          </Typography>
-          <TextField
-            required
-            fullWidth
-            hiddenLabel
-            size="small"
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            autoFocus
-            value={formData.email}
-            onChange={(event) => setFormData((current) => ({ ...current, email: event.target.value }))}
-            sx={{ mb: 2.25, '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: '#fff' } }}
-          />
+          <Box className="login-court-art" aria-hidden="true">
+            <span className="login-court-net" />
+            <span className="login-pickleball">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+          </Box>
 
-          <Typography component="label" htmlFor="password" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
-            Password
-          </Typography>
-          <TextField
-            required
-            fullWidth
-            hiddenLabel
-            size="small"
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            value={formData.password}
-            onChange={(event) => setFormData((current) => ({ ...current, password: event.target.value }))}
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: '#fff' } }}
-          />
+          <Typography className="login-welcome-footer">Made for the love of the game.</Typography>
+        </Box>
 
-          <FormControlLabel
-            control={
-              <Checkbox
+        <Box component="section" className="login-form-panel" aria-labelledby="login-title">
+          <Box className="login-form-content">
+            <Typography component="h1" id="login-title" className="login-form-title">
+              Log in
+            </Typography>
+            <Typography className="login-form-subtitle">
+              Sign in to continue to your club.
+            </Typography>
+
+            {error && (
+              <Alert severity="error" className="login-error">
+                {error}
+              </Alert>
+            )}
+
+            <Box component="form" onSubmit={handleSubmit} className="login-form">
+              <Typography
+                component="label"
+                htmlFor="email"
+                className="login-field-label"
+              >
+                Email address
+              </Typography>
+              <TextField
+                required
+                fullWidth
+                hiddenLabel
                 size="small"
-                checked={rememberMe}
-                onChange={(event) => setRememberMe(event.target.checked)}
-                sx={{ color: '#64748b', '&.Mui-checked': { color: '#00843d' } }}
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                autoFocus
+                placeholder="Enter your email"
+                value={formData.email}
+                onChange={(event) => setFormData((current) => ({ ...current, email: event.target.value }))}
+                className="login-input"
               />
-            }
-            label={<Typography sx={{ fontSize: 11.5 }}>Remember me</Typography>}
-            sx={{ mt: 1, mb: 0.75, ml: -0.75 }}
-          />
 
-          <Button
-            type="submit"
-            fullWidth
-            variant="contained"
-            sx={{
-              mt: 0.5,
-              py: 1.2,
-              bgcolor: '#00843d',
-              borderRadius: 1.5,
-              fontSize: 12,
-              fontWeight: 700,
-              textTransform: 'none',
-              boxShadow: 'none',
-              '&:hover': { bgcolor: '#006f35', boxShadow: 'none' },
-            }}
-          >
-            Sign in
-          </Button>
+              <Typography
+                component="label"
+                htmlFor="password"
+                className="login-field-label login-password-label"
+              >
+                Password
+              </Typography>
+              <TextField
+                required
+                fullWidth
+                hiddenLabel
+                size="small"
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={formData.password}
+                onChange={(event) => setFormData((current) => ({ ...current, password: event.target.value }))}
+                className="login-input"
+              />
 
-          <Typography sx={{ mt: 2.25, textAlign: 'center', color: '#7185a3', fontSize: 11.5 }}>
-            Don&apos;t have an account?{' '}
-            <Link component={RouterLink} to="/register" underline="hover" sx={{ color: '#00843d', fontWeight: 700 }}>
-              Register
-            </Link>
-          </Typography>
+              <Box className="login-options">
+                <FormControlLabel
+                  control={
+                    <Checkbox
+                      size="small"
+                      checked={rememberMe}
+                      onChange={(event) => setRememberMe(event.target.checked)}
+                    />
+                  }
+                  label="Remember me"
+                  className="login-remember"
+                />
+              </Box>
+
+              <Button type="submit" fullWidth variant="contained" className="login-submit">
+                Log in
+              </Button>
+
+              <Typography className="login-register-prompt">
+                Don&apos;t have an account?{' '}
+                <Link
+                  component={RouterLink}
+                  to="/register"
+                  underline="hover"
+                  className="login-register-link"
+                >
+                  Sign up
+                </Link>
+              </Typography>
+            </Box>
+          </Box>
         </Box>
       </Paper>
 

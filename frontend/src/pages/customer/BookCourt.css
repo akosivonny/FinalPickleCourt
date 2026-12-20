@@ -1,0 +1,176 @@
+.court-booking-page {
+  min-height: 100vh;
+  padding: 28px 24px 48px;
+  background:
+    radial-gradient(circle at 8% 7%, rgba(32, 164, 104, 0.08), transparent 25rem),
+    #f2f5f4;
+}
+
+.court-booking-shell {
+  background: #fff;
+}
+
+.court-booking-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 156px;
+  overflow: hidden;
+  padding: 28px 34px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 91% 110%, rgba(215, 242, 118, 0.2), transparent 15rem),
+    linear-gradient(115deg, #08784c 0%, #159b5f 60%, #18a66a 100%);
+}
+
+.court-booking-hero::after {
+  position: absolute;
+  top: -110px;
+  right: -60px;
+  width: 290px;
+  height: 290px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 26px rgba(255, 255, 255, 0.035),
+    0 0 0 55px rgba(255, 255, 255, 0.025);
+  content: '';
+  pointer-events: none;
+}
+
+.court-booking-hero-copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.court-booking-hero-icon {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 54px;
+  place-items: center;
+  color: #08784c;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(0, 57, 34, 0.18);
+}
+
+.court-booking-hero-icon svg {
+  font-size: 27px;
+}
+
+.court-booking-eyebrow {
+  color: rgba(255, 255, 255, 0.77);
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.15em !important;
+}
+
+.court-booking-title {
+  margin-top: 5px !important;
+  color: #fff;
+  font-size: clamp(24px, 3vw, 32px) !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.035em !important;
+  line-height: 1.15 !important;
+}
+
+.court-booking-subtitle {
+  margin-top: 6px !important;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px !important;
+}
+
+.court-booking-step {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding: 9px 14px 9px 9px;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  font-weight: 650;
+  backdrop-filter: blur(8px);
+}
+
+.court-booking-step span:first-child {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  color: #08784c;
+  border-radius: 50%;
+  background: #d7f276;
+  font-size: 10px;
+  font-weight: 850;
+}
+
+.court-booking-selected-court {
+  position: relative;
+  overflow: hidden;
+}
+
+.court-booking-selected-court::after {
+  position: absolute;
+  right: -35px;
+  bottom: -90px;
+  width: 190px;
+  height: 190px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px rgba(255, 255, 255, 0.035);
+  content: '';
+  pointer-events: none;
+}
+
+.court-booking-summary {
+  box-shadow: 0 8px 24px rgba(27, 55, 42, 0.06);
+}
+
+@media (max-width: 700px) {
+  .court-booking-page {
+    padding: 18px 12px 32px;
+  }
+
+  .court-booking-hero {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 17px;
+    padding: 24px 20px;
+  }
+
+  .court-booking-hero-copy {
+    align-items: flex-start;
+    gap: 13px;
+  }
+
+  .court-booking-hero-icon {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+    border-radius: 14px;
+  }
+
+  .court-booking-hero-icon svg {
+    font-size: 23px;
+  }
+
+  .court-booking-subtitle {
+    max-width: 310px;
+    line-height: 1.5 !important;
+  }
+
+  .court-booking-step {
+    font-size: 10px;
+  }
+}

@@ -3,6 +3,7 @@ import { format } from 'date-fns';
 import emailjs from '@emailjs/browser';
 import { useNotifications } from './NotificationContext';
 import { useAuth } from './AuthContext';
+import { api, apiErrorMessage, usesLocalStorage } from '../services/api';
 import { localCollectionKeys, readLocalCollection, writeLocalCollection } from '../services/localStore';
 
 const EMAILJS_SERVICE_ID = 'service_c9nmkwm';
@@ -81,9 +82,14 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setLoading(true);
     setError(null);
     try {
-      setBookings(readLocalCollection<Booking>(localCollectionKeys.bookings, 'bookings'));
+      if (usesLocalStorage) {
+        setBookings(readLocalCollection<Booking>(localCollectionKeys.bookings, 'bookings'));
+      } else {
+        const { data } = await api.get<Booking[]>('/bookings');
+        setBookings(data);
+      }
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Could not load saved bookings.');
+      setError(apiErrorMessage(requestError));
       throw requestError;
     } finally {
       setLoading(false);
@@ -95,6 +101,29 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [refreshBookings]);
 
   const addBooking = async (newBooking: NewBooking) => {
+    if (!usesLocalStorage) {
+      const start = new Date(newBooking.visitDate);
+      if (Number.isNaN(start.getTime())) throw new Error('Choose a valid booking date and time.');
+
+      const { data } = await api.post<Booking>('/bookings', {
+        courtId: Number(newBooking.courtId),
+        bookingDate: format(start, 'yyyy-MM-dd'),
+        startTime: format(start, 'HH:mm'),
+        endTime: newBooking.endTime,
+        groupSize: newBooking.groupSize,
+        purpose: newBooking.purpose,
+        specialRequirements: newBooking.specialRequirements,
+      });
+      setBookings((current) => [data, ...current]);
+      addNotification({
+        userId: 'admin',
+        title: 'New Court Booking',
+        message: `New court booking from ${data.customerName} for ${format(start, 'PPP p')}`,
+        type: 'info',
+      });
+      return data;
+    }
+
     const start = new Date(newBooking.visitDate);
     const courts = readLocalCollection<{
       id: string;
@@ -155,13 +184,23 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     status: Booking['status'],
     feedback?: string,
   ) => {
-    const currentBookings = readLocalCollection<Booking>(localCollectionKeys.bookings, 'bookings');
-    const booking = currentBookings.find((item) => item.id === id);
-    if (!booking) throw new Error('The selected booking no longer exists in this browser.');
-    const updatedBooking = { ...booking, status, adminFeedback: feedback };
-    const updatedBookings = currentBookings.map((item) => item.id === id ? updatedBooking : item);
-    writeLocalCollection(localCollectionKeys.bookings, updatedBookings);
-    setBookings(updatedBookings);
+    let updatedBooking: Booking;
+    if (usesLocalStorage) {
+      const currentBookings = readLocalCollection<Booking>(localCollectionKeys.bookings, 'bookings');
+      const booking = currentBookings.find((item) => item.id === id);
+      if (!booking) throw new Error('The selected booking no longer exists in this browser.');
+      updatedBooking = { ...booking, status, adminFeedback: feedback };
+      const updatedBookings = currentBookings.map((item) => item.id === id ? updatedBooking : item);
+      writeLocalCollection(localCollectionKeys.bookings, updatedBookings);
+      setBookings(updatedBookings);
+    } else {
+      const { data } = await api.patch<Booking>(`/bookings/${id}/status`, {
+        status,
+        adminFeedback: feedback,
+      });
+      updatedBooking = data;
+      setBookings((current) => current.map((item) => item.id === id ? data : item));
+    }
 
     addNotification({
       userId: updatedBooking.email,
@@ -207,10 +246,15 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const getAllBookings = () => bookings;
 
   const deleteBooking = async (id: string) => {
-    const updatedBookings = readLocalCollection<Booking>(localCollectionKeys.bookings, 'bookings')
-      .filter((booking) => booking.id !== id);
-    writeLocalCollection(localCollectionKeys.bookings, updatedBookings);
-    setBookings(updatedBookings);
+    if (usesLocalStorage) {
+      const updatedBookings = readLocalCollection<Booking>(localCollectionKeys.bookings, 'bookings')
+        .filter((booking) => booking.id !== id);
+      writeLocalCollection(localCollectionKeys.bookings, updatedBookings);
+      setBookings(updatedBookings);
+    } else {
+      await api.delete(`/bookings/${id}`);
+      setBookings((current) => current.filter((booking) => booking.id !== id));
+    }
     addNotification({
       userId: 'admin',
       title: 'Booking Deleted',

@@ -122,7 +122,7 @@ const AppRoutes = () => {
       <Route
         path="/courts/:courtId/book"
         element={
-          <ProtectedRoute allowedRoles={['customer']} withLayout={false}>
+          <ProtectedRoute allowedRoles={['customer']}>
             <BookCourt />
           </ProtectedRoute>
         }

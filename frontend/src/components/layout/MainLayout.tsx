@@ -101,7 +101,8 @@ const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       </Typography>
       <List disablePadding>
         {items.map((item) => {
-          const active = location.pathname === item.path;
+          const active = location.pathname === item.path
+            || (!isAdmin && item.path === '/customer/courts' && location.pathname.startsWith('/courts/'));
           return (
             <ListItemButton
               key={item.text}

@@ -14,11 +14,13 @@ class AdminUserSeeder extends Seeder
      */
     public function run(): void
     {
-        User::create([
-            'name' => 'Admin',
-            'email' => 'admin@pickleball.local',
-            'password' => Hash::make('admin123'),
-            'role' => 'admin',
-        ]);
+        User::firstOrCreate(
+            ['email' => 'admin@pickleball.com'],
+            [
+                'name' => 'Admin',
+                'password' => Hash::make('admin_123'),
+                'role' => 'admin',
+            ],
+        );
     }
 }

@@ -12,19 +12,17 @@ import {
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiErrorMessage } from '../../services/api';
-import { defaultAdminEmail, isDefaultAdminSetupPending } from '../../services/localStore';
 
 const Register = () => {
   const navigate = useNavigate();
   const { register } = useAuth();
 
-  const [adminSetupRequired] = useState(!import.meta.env.PROD && isDefaultAdminSetupPending());
-  const [formData, setFormData] = useState(() => ({
-    name: adminSetupRequired ? 'Administrator' : '',
-    email: adminSetupRequired ? defaultAdminEmail : '',
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
     password: '',
     confirmPassword: '',
-  }));
+  });
   const [error, setError] = useState('');
   const [showSuccess, setShowSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
@@ -107,12 +105,10 @@ const Register = () => {
         }}
       >
         <Typography component="h1" sx={{ color: '#00843d', fontSize: 26, fontWeight: 750 }}>
-          {adminSetupRequired ? 'Set up the admin account' : 'Create your account'}
+          Create your account
         </Typography>
         <Typography sx={{ color: '#7185a3', fontSize: 13, mt: 0.5, mb: 3.25 }}>
-          {adminSetupRequired
-            ? `Choose a password for ${defaultAdminEmail}. This account is stored in this browser.`
-            : 'Join our pickleball community. Your data stays in this browser.'}
+          Join our pickleball community.
         </Typography>
 
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -147,7 +143,6 @@ const Register = () => {
             name="email"
             type="email"
             autoComplete="email"
-            disabled={adminSetupRequired}
             value={formData.email}
             onChange={(event) => setFormData((current) => ({ ...current, email: event.target.value }))}
             sx={fieldSx}
@@ -204,7 +199,7 @@ const Register = () => {
               '&:hover': { bgcolor: '#006f35', boxShadow: 'none' },
             }}
           >
-            {adminSetupRequired ? 'Set up admin account' : 'Create account'}
+            Create account
           </Button>
 
           <Typography sx={{ mt: 2.25, textAlign: 'center', color: '#7185a3', fontSize: 11.5 }}>

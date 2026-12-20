@@ -1,5 +1,13 @@
-import React, { createContext, useContext, useState } from 'react';
-import { AuthUser, clearAuthSession, readAuthSession, saveAuthSession } from '../services/api';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import axios from 'axios';
+import {
+  api,
+  AuthUser,
+  clearAuthSession,
+  readAuthSession,
+  saveAuthSession,
+  usesLocalStorage,
+} from '../services/api';
 import {
   defaultAdminEmail,
   ensureDefaultAdmin,
@@ -47,13 +55,65 @@ const initializeLocalAuth = () => {
   return readLocalSessionUser();
 };
 
+interface BackendUser {
+  id: number | string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+interface BackendAuthResponse {
+  data: {
+    user: BackendUser;
+    token: string;
+  };
+}
+
+const toAuthUser = (user: BackendUser): AuthUser => ({
+  id: String(user.id),
+  name: user.name,
+  email: user.email,
+  role: user.role === 'admin' ? 'admin' : 'customer',
+});
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(initializeLocalAuth);
+  const [user, setUser] = useState<AuthUser | null>(() =>
+    usesLocalStorage ? initializeLocalAuth() : readAuthSession()?.user ?? null,
+  );
+
+  useEffect(() => {
+    if (usesLocalStorage || !readAuthSession()) return;
+
+    void api.get<BackendUser>('/user')
+      .then(({ data }) => setUser(toAuthUser(data)))
+      .catch((requestError: unknown) => {
+        if (axios.isAxiosError(requestError) && requestError.response?.status === 401) {
+          clearAuthSession();
+          setUser(null);
+          return;
+        }
+        console.error('Could not verify the saved local API session.', requestError);
+      });
+  }, []);
 
   const login = async (email: string, password: string, remember = true) => {
     const normalizedEmail = email.trim().toLowerCase();
     let authUser: AuthUser;
-    if (import.meta.env.PROD && normalizedEmail === defaultAdminEmail) {
+    if (!usesLocalStorage) {
+      const { data } = await api.post<BackendAuthResponse>('/login', {
+        email: normalizedEmail,
+        password,
+      });
+      const session = {
+        user: toAuthUser(data.data.user),
+        token: data.data.token,
+      };
+      saveAuthSession(session, remember);
+      setUser(session.user);
+      return;
+    }
+
+    if (normalizedEmail === defaultAdminEmail) {
       const response = await fetch('/api/admin-login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -89,15 +149,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     password: string;
     passwordConfirmation: string;
   }) => {
-    if (import.meta.env.PROD && userData.email.trim().toLowerCase() === defaultAdminEmail) {
+    if (usesLocalStorage && userData.email.trim().toLowerCase() === defaultAdminEmail) {
       throw new Error('The default admin account is configured for sign-in, not registration.');
     }
-    return registerLocalUser(userData);
+
+    if (usesLocalStorage) return registerLocalUser(userData);
+
+    const { data } = await api.post<BackendAuthResponse>('/register', {
+      name: userData.name.trim(),
+      email: userData.email.trim().toLowerCase(),
+      password: userData.password,
+      password_confirmation: userData.passwordConfirmation,
+    });
+    return data.data.user.role === 'admin' ? 'admin' : 'customer';
   };
 
   const logout = async () => {
-    clearAuthSession();
-    setUser(null);
+    if (usesLocalStorage) {
+      clearAuthSession();
+      setUser(null);
+      return;
+    }
+
+    try {
+      await api.post('/logout');
+    } finally {
+      clearAuthSession();
+      setUser(null);
+    }
   };
 
   return (

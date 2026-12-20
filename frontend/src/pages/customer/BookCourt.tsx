@@ -24,20 +24,31 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBookings } from '../../contexts/BookingContext';
 import { useCourts } from '../../contexts/CourtContext';
-import { apiErrorMessage } from '../../services/api';
+import { api, apiErrorMessage, usesLocalStorage } from '../../services/api';
+import './BookCourt.css';
 
 interface TimeSlot {
   startHour: number;
   endHour: number;
 }
 
-const slotHours = Array.from({ length: 13 }, (_, index) => index + 9);
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const timeLabel = (hour: number) => format(new Date(2020, 0, 1, hour), 'h:mm a');
 const minutesFromTime = (time: string) => {
   const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes;
+};
+const courtSlotHours = (openingTime?: string, closingTime?: string) => {
+  const firstHour = Math.ceil(minutesFromTime(openingTime || '09:00') / 60);
+  const lastHour = Math.floor(minutesFromTime(closingTime || '22:00') / 60);
+  return Array.from({ length: Math.max(0, lastHour - firstHour) }, (_, index) => firstHour + index);
+};
+const courtTimeLabel = (time: string | undefined, fallback: string) => {
+  const value = time || fallback;
+  const minutes = minutesFromTime(value);
+  if (!Number.isFinite(minutes)) return value;
+  return timeLabel(Math.floor(minutes / 60)).replace(':00', `:${String(minutes % 60).padStart(2, '0')}`);
 };
 
 const BookCourt = () => {
@@ -51,26 +62,60 @@ const BookCourt = () => {
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [error, setError] = useState('');
   const [bookedSlots, setBookedSlots] = useState<{ startTime: string; endTime: string }[]>([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const court = courts.find((item) => item.id === courtId && item.active);
+  const slotHours = courtSlotHours(court?.openingTime, court?.closingTime);
 
   useEffect(() => {
-    if (!courtId || !selectedDate) return;
+    if (!courtId || !selectedDate) {
+      setBookedSlots([]);
+      setAvailabilityLoading(false);
+      setAvailabilityError('');
+      return;
+    }
 
     const bookingDate = format(selectedDate, 'yyyy-MM-dd');
-    setBookedSlots(bookings
-      .filter((booking) => (
-        booking.courtId === courtId
-        && booking.visitDate.slice(0, 10) === bookingDate
-        && booking.status !== 'rejected'
-      ))
-      .map((booking) => ({
-        startTime: format(new Date(booking.visitDate), 'HH:mm'),
-        endTime: booking.endTime || '',
-      })));
+    if (usesLocalStorage) {
+      setBookedSlots(bookings
+        .filter((booking) => (
+          booking.courtId === courtId
+          && booking.visitDate.slice(0, 10) === bookingDate
+          && booking.status !== 'rejected'
+        ))
+        .map((booking) => ({
+          startTime: format(new Date(booking.visitDate), 'HH:mm'),
+          endTime: booking.endTime || '',
+        })));
+      setAvailabilityLoading(false);
+      setAvailabilityError('');
+      return;
+    }
+
+    let cancelled = false;
+    setBookedSlots([]);
+    setAvailabilityLoading(true);
+    setAvailabilityError('');
+    void api.get<{ startTime: string; endTime: string }[]>(
+      `/courts/${courtId}/availability`,
+      { params: { date: bookingDate } },
+    ).then(({ data }) => {
+      if (!cancelled) setBookedSlots(data);
+    }).catch((requestError: unknown) => {
+      if (!cancelled) setAvailabilityError(apiErrorMessage(requestError));
+    }).finally(() => {
+      if (!cancelled) setAvailabilityLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [courtId, selectedDate, bookings]);
 
   const isSlotAvailable = (date: Date, hour: number) => {
+    if (!usesLocalStorage && (availabilityLoading || availabilityError)) return false;
+
     const start = new Date(date);
     start.setHours(hour, 0, 0, 0);
     const end = new Date(date);
@@ -152,68 +197,83 @@ const BookCourt = () => {
   }
 
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: '#f3f4f6', px: { xs: 2, md: 4 }, py: 3 }}>
+    <Box className="court-booking-page">
       <Box sx={{ maxWidth: 1050, mx: 'auto' }}>
         <Button
           startIcon={<BackIcon />}
           onClick={() => navigate('/customer/courts')}
-          sx={{ mb: 2, px: 0, color: '#00875f', fontSize: 12, fontWeight: 650, textTransform: 'none' }}
+          sx={{ mb: 2, px: 0, color: '#08784c', fontSize: 12, fontWeight: 700, textTransform: 'none' }}
         >
           Back to Available Courts
         </Button>
 
         <Paper
+          className="court-booking-shell"
           elevation={0}
           sx={{
             overflow: 'hidden',
-            border: '1px solid #e8ebef',
-            borderRadius: 3,
-            boxShadow: '0 4px 12px rgba(16, 24, 40, 0.1)',
+            border: '1px solid rgba(17, 45, 33, 0.08)',
+            borderRadius: 4,
+            boxShadow: '0 18px 50px rgba(28, 54, 43, 0.1)',
           }}
         >
-          <Box sx={{ px: 3, py: 3.5, textAlign: 'center', borderBottom: '1px solid #edf0f4' }}>
-            <CourtIcon sx={{ color: '#00875f', fontSize: 27 }} />
-            <Typography sx={{ color: '#006b43', fontSize: 27, fontWeight: 750, mt: 0.5 }}>
-              Book Your Court
-            </Typography>
-            <Typography sx={{ color: '#536987', fontSize: 13, mt: 0.25 }}>
-              Select a date and an available playing time.
-            </Typography>
+          <Box className="court-booking-hero">
+            <Box className="court-booking-hero-copy">
+              <Box className="court-booking-hero-icon" aria-hidden="true">
+                <CourtIcon />
+              </Box>
+              <Box>
+                <Typography className="court-booking-eyebrow">PICKLEBALL CLUB · RESERVATIONS</Typography>
+                <Typography component="h1" className="court-booking-title">
+                  Book your next game
+                </Typography>
+                <Typography className="court-booking-subtitle">
+                  Choose a court, date, and time to reserve your place on the court.
+                </Typography>
+              </Box>
+            </Box>
+            <Box className="court-booking-step">
+              <span>01</span>
+              <span>Choose date &amp; time</span>
+            </Box>
           </Box>
 
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: { xs: '1fr', md: '1.55fr 1fr' },
+              gridTemplateColumns: { xs: '1fr', lg: '1.55fr 1fr' },
               gap: 3,
               p: { xs: 2, md: 3 },
             }}
           >
             <Box>
               <Paper
+                className="court-booking-selected-court"
                 elevation={0}
                 sx={{
                   display: 'flex',
                   justifyContent: 'space-between',
                   gap: 2,
-                  p: 2,
+                  p: 2.25,
                   mb: 2,
-                  bgcolor: '#effcf5',
-                  borderRadius: 2,
+                  color: '#fff',
+                  background: 'linear-gradient(115deg, #08784c, #16a36a)',
+                  borderRadius: 2.5,
+                  boxShadow: '0 10px 24px rgba(8, 120, 76, 0.15)',
                 }}
               >
                 <Box>
-                  <Typography sx={{ color: '#00875f', fontSize: 11, fontWeight: 700 }}>
+                  <Typography sx={{ color: 'rgba(255,255,255,0.76)', fontSize: 10, fontWeight: 800, letterSpacing: '0.12em' }}>
                     Selected Court
                   </Typography>
-                  <Typography sx={{ color: '#102d20', fontSize: 19, fontWeight: 750, mt: 0.3 }}>
+                  <Typography sx={{ color: '#fff', fontSize: 20, fontWeight: 750, mt: 0.3 }}>
                     {court.name}
                   </Typography>
-                  <Typography sx={{ color: '#536987', fontSize: 12, mt: 0.35 }}>
+                  <Typography sx={{ color: 'rgba(255,255,255,0.86)', fontSize: 12, mt: 0.35 }}>
                     Surface: {court.surface}
                   </Typography>
-                  <Typography sx={{ color: '#536987', fontSize: 11, mt: 1.5 }}>
-                    Operating hours: <strong>9:00 AM – 10:00 PM</strong>
+                  <Typography sx={{ color: 'rgba(255,255,255,0.78)', fontSize: 11, mt: 1.5 }}>
+                    Operating hours: <strong>{courtTimeLabel(court.openingTime, '09:00')} – {courtTimeLabel(court.closingTime, '22:00')}</strong>
                   </Typography>
                 </Box>
                 <Box
@@ -223,11 +283,11 @@ const BookCourt = () => {
                     py: 1,
                     textAlign: 'center',
                     bgcolor: '#fff',
-                    border: '1px solid #e2eee7',
+                    border: '1px solid rgba(255,255,255,0.6)',
                     borderRadius: 2,
                   }}
                 >
-                  <Typography sx={{ color: '#00875f', fontSize: 16, fontWeight: 800 }}>
+                  <Typography sx={{ color: '#08784c', fontSize: 16, fontWeight: 800 }}>
                     ₱{court.hourlyRate.toFixed(2)}
                   </Typography>
                   <Typography sx={{ color: '#7185a3', fontSize: 10 }}>per hour</Typography>
@@ -401,18 +461,23 @@ const BookCourt = () => {
             </Box>
 
             <Paper
+              className="court-booking-summary"
               elevation={0}
               sx={{
                 alignSelf: 'start',
                 p: 2.25,
-                border: '1px solid #e4e9ef',
+                border: '1px solid #e0e9e3',
                 borderRadius: 2.5,
               }}
             >
               <Typography sx={{ color: '#16243b', fontSize: 16, fontWeight: 700, mb: 2 }}>
                 Booking Summary
               </Typography>
-              {error && <Alert severity="error" sx={{ mb: 1.5 }}>{error}</Alert>}
+              {(error || availabilityError) && (
+                <Alert severity="error" sx={{ mb: 1.5 }}>
+                  {error || availabilityError}
+                </Alert>
+              )}
               <Typography sx={{ color: '#7185a3', fontSize: 11 }}>Court</Typography>
               <Typography sx={{ color: '#16243b', fontSize: 13, fontWeight: 600, mt: 0.35 }}>
                 {court.name}
