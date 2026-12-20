@@ -13,7 +13,9 @@ registration page on first use. On Vercel, admin sign-in is checked by a serverl
 function using the `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables; add
 them in the Vercel project settings, not as `VITE_` variables. New registrations
 are customers. Use a strong, unique admin password rather than `admin123` for a
-public deployment. Browser data is still not shared across browsers or devices.
+public deployment. Vercel builds the frontend from `frontend` and falls back to
+the app entry point for client-side routes, so direct navigation and refresh work.
+Browser data is still not shared across browsers or devices.
 
 ## Run locally
 
