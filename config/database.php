@@ -2,6 +2,40 @@
 
 use Illuminate\Support\Str;
 
+$mysqlCaSetting = env('MYSQL_ATTR_SSL_CA');
+$mysqlCaPath = $mysqlCaSetting
+    ? (str_starts_with($mysqlCaSetting, '/') || preg_match('/^[A-Za-z]:[\\\\\/]/', $mysqlCaSetting)
+        ? $mysqlCaSetting
+        : base_path($mysqlCaSetting))
+    : null;
+$mysqlSslOptions = extension_loaded('pdo_mysql') ? array_filter([
+    PDO::MYSQL_ATTR_SSL_CA => $mysqlCaPath,
+    PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => true,
+], static fn ($value) => $value !== null) : [];
+
+if (
+    env('APP_ENV') === 'production'
+    && !in_array(env('DB_CONNECTION'), ['mysql', 'mariadb'], true)
+) {
+    throw new InvalidArgumentException('Set DB_CONNECTION to mysql or mariadb for the production backend.');
+}
+
+if (
+    env('APP_ENV') === 'production'
+    && in_array(env('DB_CONNECTION'), ['mysql', 'mariadb'], true)
+    && !extension_loaded('pdo_mysql')
+) {
+    throw new InvalidArgumentException('The production PHP runtime must enable pdo_mysql.');
+}
+
+if (
+    env('APP_ENV') === 'production'
+    && in_array(env('DB_CONNECTION'), ['mysql', 'mariadb'], true)
+    && (!$mysqlCaPath || !is_file($mysqlCaPath))
+) {
+    throw new InvalidArgumentException('MYSQL_ATTR_SSL_CA must point to the deployed MySQL CA certificate.');
+}
+
 return [
 
     /*
@@ -57,9 +91,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            'options' => $mysqlSslOptions,
         ],
 
         'mariadb' => [
@@ -77,9 +109,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            'options' => $mysqlSslOptions,
         ],
 
         'pgsql' => [

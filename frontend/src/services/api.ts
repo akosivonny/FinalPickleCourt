@@ -8,17 +8,28 @@ export interface AuthUser {
 }
 
 export interface AuthSession {
-  user: AuthUser;
   token: string;
 }
 
-const authUserKey = 'pickleballAuthUser';
 const authTokenKey = 'pickleballAuthToken';
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
 
-export const usesLocalStorage = import.meta.env.PROD;
+if (import.meta.env.PROD) {
+  if (!import.meta.env.VITE_API_BASE_URL) {
+    throw new Error('VITE_API_BASE_URL must point to the deployed Laravel API in production.');
+  }
+  const productionApiUrl = new URL(apiBaseUrl);
+  if (productionApiUrl.protocol !== 'https:') {
+    throw new Error('The production Laravel API URL must use HTTPS.');
+  }
+  if (!productionApiUrl.pathname.replace(/\/+$/, '').endsWith('/api')) {
+    throw new Error('VITE_API_BASE_URL must include the Laravel /api path.');
+  }
+}
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api',
+  baseURL: apiBaseUrl,
+  timeout: 15000,
   headers: { Accept: 'application/json' },
 });
 
@@ -28,30 +39,18 @@ export const saveAuthSession = (
 ) => {
   clearAuthSession();
   const storage = remember ? localStorage : sessionStorage;
-  storage.setItem(authUserKey, JSON.stringify(session.user));
   storage.setItem(authTokenKey, session.token);
 };
 
 export const readAuthSession = (): AuthSession | null => {
   const storage = localStorage.getItem(authTokenKey) ? localStorage : sessionStorage;
   const token = storage.getItem(authTokenKey);
-  const rawUser = storage.getItem(authUserKey);
 
-  if (!token || !rawUser) return null;
-
-  try {
-    return { token, user: JSON.parse(rawUser) as AuthUser };
-  } catch (error) {
-    console.error('Could not read the saved sign-in session.', error);
-    clearAuthSession();
-    return null;
-  }
+  return token ? { token } : null;
 };
 
 export const clearAuthSession = () => {
-  localStorage.removeItem(authUserKey);
   localStorage.removeItem(authTokenKey);
-  sessionStorage.removeItem(authUserKey);
   sessionStorage.removeItem(authTokenKey);
 };
 

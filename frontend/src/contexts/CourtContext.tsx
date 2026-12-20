@@ -1,6 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api, apiErrorMessage, usesLocalStorage } from '../services/api';
-import { localCollectionKeys, readLocalCollection, writeLocalCollection } from '../services/localStore';
+import { api, apiErrorMessage } from '../services/api';
 import { useAuth } from './AuthContext';
 
 export interface Court {
@@ -43,12 +42,8 @@ export const CourtProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setLoading(true);
     setError(null);
     try {
-      if (usesLocalStorage) {
-        setCourts(readLocalCollection<Court>(localCollectionKeys.courts, 'courts'));
-      } else {
-        const { data } = await api.get<Court[]>('/courts');
-        setCourts(data);
-      }
+      const { data } = await api.get<Court[]>('/courts');
+      setCourts(data);
     } catch (requestError) {
       setError(apiErrorMessage(requestError));
       throw requestError;
@@ -62,57 +57,20 @@ export const CourtProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [refreshCourts]);
 
   const createCourt = async (court: CourtInput) => {
-    if (!usesLocalStorage) {
-      const { data } = await api.post<Court>('/courts', court);
-      setCourts((current) => [...current, data].sort((a, b) => a.name.localeCompare(b.name)));
-      return;
-    }
-
-    const newCourt = { ...court, id: crypto.randomUUID() };
-    const courts = readLocalCollection<Court>(localCollectionKeys.courts, 'courts');
-    const updatedCourts = [...courts, newCourt].sort((a, b) => a.name.localeCompare(b.name));
-    writeLocalCollection(localCollectionKeys.courts, updatedCourts);
-    setCourts(updatedCourts);
+    const { data } = await api.post<Court>('/courts', court);
+    setCourts((current) => [...current, data].sort((a, b) => a.name.localeCompare(b.name)));
   };
 
   const updateCourt = async (id: string, court: CourtInput) => {
-    if (!usesLocalStorage) {
-      const { data } = await api.patch<Court>(`/courts/${id}`, court);
-      setCourts((current) => current
-        .map((item) => item.id === id ? data : item)
-        .sort((a, b) => a.name.localeCompare(b.name)));
-      return;
-    }
-
-    const courts = readLocalCollection<Court>(localCollectionKeys.courts, 'courts');
-    if (!courts.some((item) => item.id === id)) {
-      throw new Error('The selected court no longer exists in this browser.');
-    }
-    const updatedCourts = courts
-      .map((item) => item.id === id ? { ...court, id } : item)
-      .sort((a, b) => a.name.localeCompare(b.name));
-    writeLocalCollection(localCollectionKeys.courts, updatedCourts);
-    setCourts(updatedCourts);
+    const { data } = await api.patch<Court>(`/courts/${id}`, court);
+    setCourts((current) => current
+      .map((item) => item.id === id ? data : item)
+      .sort((a, b) => a.name.localeCompare(b.name)));
   };
 
   const deleteCourt = async (id: string) => {
-    if (!usesLocalStorage) {
-      await api.delete(`/courts/${id}`);
-      setCourts((current) => current.filter((court) => court.id !== id));
-      return;
-    }
-
-    const bookings = readLocalCollection<{ courtId?: string }>(
-      localCollectionKeys.bookings,
-      'bookings',
-    );
-    if (bookings.some((booking) => booking.courtId === id)) {
-      throw new Error('This court has bookings and cannot be deleted. Deactivate it instead.');
-    }
-    const updatedCourts = readLocalCollection<Court>(localCollectionKeys.courts, 'courts')
-      .filter((court) => court.id !== id);
-    writeLocalCollection(localCollectionKeys.courts, updatedCourts);
-    setCourts(updatedCourts);
+    await api.delete(`/courts/${id}`);
+    setCourts((current) => current.filter((court) => court.id !== id));
   };
 
   return (

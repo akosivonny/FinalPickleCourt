@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import SportsTennisIcon from '@mui/icons-material/SportsTennis';
 import {
   Alert,
   Box,
@@ -15,10 +14,10 @@ import {
 import { Link as RouterLink } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiErrorMessage } from '../../services/api';
-import './Login.css';
+import AuthWelcome from './AuthWelcome';
 
 const Login = () => {
-  const { login } = useAuth();
+  const { authError, login } = useAuth();
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
@@ -49,43 +48,11 @@ const Login = () => {
   return (
     <Box component="main" className="login-page">
       <Paper elevation={0} className="login-shell">
-        <Box component="section" className="login-welcome" aria-label="Pickleball Club welcome">
-          <Box className="login-brand">
-            <Box className="login-brand-mark" aria-hidden="true">
-              <SportsTennisIcon />
-            </Box>
-            <Typography component="span" className="login-brand-name">
-              Pickleball Club
-            </Typography>
-          </Box>
-
-          <Box className="login-welcome-copy">
-            <Typography component="h2" className="login-welcome-title">
-              Welcome back!
-            </Typography>
-            <Typography className="login-welcome-description">
-              Your next great game is just around the corner. Sign in to manage your bookings and
-              get back on the court.
-            </Typography>
-            <Box className="login-feature-pills" aria-label="Club features">
-              <span>Find a court</span>
-              <span>Book a game</span>
-              <span>Play more</span>
-            </Box>
-          </Box>
-
-          <Box className="login-court-art" aria-hidden="true">
-            <span className="login-court-net" />
-            <span className="login-pickleball">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-          </Box>
-
-          <Typography className="login-welcome-footer">Made for the love of the game.</Typography>
-        </Box>
+        <AuthWelcome
+          title="Welcome back!"
+          description="Your next great game is just around the corner. Sign in to manage your bookings and get back on the court."
+          features={['Find a court', 'Book a game', 'Play more']}
+        />
 
         <Box component="section" className="login-form-panel" aria-labelledby="login-title">
           <Box className="login-form-content">
@@ -96,9 +63,9 @@ const Login = () => {
               Sign in to continue to your club.
             </Typography>
 
-            {error && (
+            {(error || authError) && (
               <Alert severity="error" className="login-error">
-                {error}
+                {error || authError}
               </Alert>
             )}
 

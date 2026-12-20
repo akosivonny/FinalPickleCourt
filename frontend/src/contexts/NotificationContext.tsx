@@ -1,6 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { Notification } from '../types/index';
-import { usesLocalStorage } from '../services/api';
 
 interface NotificationContextType {
   notifications: Notification[];
@@ -15,17 +14,7 @@ interface NotificationContextType {
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [notifications, setNotifications] = useState<Notification[]>(() => {
-    if (!usesLocalStorage) return [];
-    const savedNotifications = localStorage.getItem('notifications');
-    return savedNotifications ? JSON.parse(savedNotifications) : [];
-  });
-
-  useEffect(() => {
-    if (usesLocalStorage) {
-      localStorage.setItem('notifications', JSON.stringify(notifications));
-    }
-  }, [notifications]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
 
   const addNotification = (notificationData: Omit<Notification, 'id' | 'createdAt' | 'read'>) => {
     const newNotification: Notification = {

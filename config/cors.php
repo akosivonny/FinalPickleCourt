@@ -1,5 +1,18 @@
 <?php
 
+$defaultOrigins = env('APP_ENV') === 'production' ? '' : 'http://localhost:5173';
+$allowedOrigins = array_values(array_filter(array_map(
+    'trim',
+    explode(',', (string) env('CORS_ALLOWED_ORIGINS', $defaultOrigins)),
+)));
+
+if (
+    env('APP_ENV') === 'production'
+    && (!$allowedOrigins || in_array('*', $allowedOrigins, true))
+) {
+    throw new InvalidArgumentException('CORS_ALLOWED_ORIGINS must list the deployed frontend origin.');
+}
+
 return [
 
     /*
@@ -17,18 +30,18 @@ return [
 
     'paths' => ['api/*', 'sanctum/csrf-cookie'],
 
-    'allowed_methods' => ['*'],
+    'allowed_methods' => ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
 
-    'allowed_origins' => ['*'],
+    'allowed_origins' => $allowedOrigins,
 
     'allowed_origins_patterns' => [],
 
-    'allowed_headers' => ['*'],
+    'allowed_headers' => ['Accept', 'Authorization', 'Content-Type', 'X-Requested-With'],
 
-    'exposed_headers' => ['*'],
+    'exposed_headers' => [],
 
     'max_age' => 7200,
 
-    'supports_credentials' => true,
+    'supports_credentials' => false,
 
 ];

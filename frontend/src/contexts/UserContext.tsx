@@ -1,7 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { User, UserRole } from '../types';
-import { deleteLocalUser, getLocalUsers, updateLocalUser } from '../services/localStore';
-import { api, apiErrorMessage, usesLocalStorage } from '../services/api';
+import { api, apiErrorMessage } from '../services/api';
 import { useAuth } from './AuthContext';
 
 interface UserContextType {
@@ -35,12 +34,8 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     setError(null);
     try {
-      if (usesLocalStorage) {
-        setUsers(getLocalUsers());
-      } else {
-        const { data } = await api.get<User[]>('/users');
-        setUsers(data);
-      }
+      const { data } = await api.get<User[]>('/users');
+      setUsers(data);
     } catch (requestError) {
       const message = apiErrorMessage(requestError);
       setError(message);
@@ -62,19 +57,13 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('You cannot deactivate or remove your own administrator account.');
     }
 
-    const updatedUser = usesLocalStorage
-      ? updateLocalUser(id, updates)
-      : (await api.patch<User>(`/users/${id}`, updates)).data;
+    const { data: updatedUser } = await api.patch<User>(`/users/${id}`, updates);
     setUsers((current) => current.map((item) => item.id === id ? updatedUser : item));
   };
 
   const deleteUser = async (id: string) => {
     if (id === user?.id) throw new Error('You cannot delete your own account.');
-    if (usesLocalStorage) {
-      deleteLocalUser(id);
-    } else {
-      await api.delete(`/users/${id}`);
-    }
+    await api.delete(`/users/${id}`);
     setUsers((current) => current.filter((user) => user.id !== id));
   };
 

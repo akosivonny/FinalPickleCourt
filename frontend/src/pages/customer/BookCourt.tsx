@@ -24,7 +24,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBookings } from '../../contexts/BookingContext';
 import { useCourts } from '../../contexts/CourtContext';
-import { api, apiErrorMessage, usesLocalStorage } from '../../services/api';
+import { api, apiErrorMessage } from '../../services/api';
 import './BookCourt.css';
 
 interface TimeSlot {
@@ -55,7 +55,7 @@ const BookCourt = () => {
   const { courtId } = useParams<{ courtId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { bookings, addBooking } = useBookings();
+  const { addBooking } = useBookings();
   const { courts, loading: courtsLoading, error: courtsError } = useCourts();
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(new Date()));
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -77,22 +77,6 @@ const BookCourt = () => {
     }
 
     const bookingDate = format(selectedDate, 'yyyy-MM-dd');
-    if (usesLocalStorage) {
-      setBookedSlots(bookings
-        .filter((booking) => (
-          booking.courtId === courtId
-          && booking.visitDate.slice(0, 10) === bookingDate
-          && booking.status !== 'rejected'
-        ))
-        .map((booking) => ({
-          startTime: format(new Date(booking.visitDate), 'HH:mm'),
-          endTime: booking.endTime || '',
-        })));
-      setAvailabilityLoading(false);
-      setAvailabilityError('');
-      return;
-    }
-
     let cancelled = false;
     setBookedSlots([]);
     setAvailabilityLoading(true);
@@ -111,10 +95,10 @@ const BookCourt = () => {
     return () => {
       cancelled = true;
     };
-  }, [courtId, selectedDate, bookings]);
+  }, [courtId, selectedDate]);
 
   const isSlotAvailable = (date: Date, hour: number) => {
-    if (!usesLocalStorage && (availabilityLoading || availabilityError)) return false;
+    if (availabilityLoading || availabilityError) return false;
 
     const start = new Date(date);
     start.setHours(hour, 0, 0, 0);

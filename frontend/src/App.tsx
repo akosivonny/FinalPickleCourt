@@ -40,8 +40,9 @@ const ProtectedRoute = ({
   allowedRoles: UserRole[];
   withLayout?: boolean;
 }) => {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
+  if (isLoading) return <div>Checking sign-in...</div>;
   if (!isAuthenticated || !user) return <Navigate to="/login" />;
   if (!allowedRoles.includes(user.role)) return <Navigate to={getDashboardPath(user.role)} />;
 
@@ -49,7 +50,9 @@ const ProtectedRoute = ({
 };
 
 const AppRoutes = () => {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) return <div>Checking sign-in...</div>;
 
   return (
     <Routes>

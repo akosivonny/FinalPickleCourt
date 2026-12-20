@@ -41,6 +41,10 @@ class UserController extends Controller
 
         $user->update($validated);
 
+        if (($validated['status'] ?? null) === 'inactive') {
+            $user->tokens()->delete();
+        }
+
         return response()->json($this->serializeUser($user->refresh()));
     }
 

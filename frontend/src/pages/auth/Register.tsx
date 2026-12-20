@@ -12,6 +12,8 @@ import {
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiErrorMessage } from '../../services/api';
+import AuthWelcome from './AuthWelcome';
+import './Register.css';
 
 const Register = () => {
   const navigate = useNavigate();
@@ -38,8 +40,8 @@ const Register = () => {
       return false;
     }
 
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (formData.password.length < 8) {
+      setError('Password must be at least 8 characters long.');
       return false;
     }
 
@@ -76,138 +78,112 @@ const Register = () => {
     }
   };
 
-  const fieldSx = {
-    mb: 2,
-    '& .MuiOutlinedInput-root': { borderRadius: 1.5, bgcolor: '#fff' },
-  };
-
   return (
-    <Box
-      component="main"
-      sx={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        px: 2,
-        py: 4,
-        bgcolor: '#f1f5f9',
-      }}
-    >
-      <Paper
-        elevation={0}
-        sx={{
-          width: '100%',
-          maxWidth: 400,
-          p: 3.5,
-          border: '1px solid #edf0f4',
-          borderRadius: 3,
-          boxShadow: '0 8px 18px rgba(16, 24, 40, 0.12)',
-        }}
-      >
-        <Typography component="h1" sx={{ color: '#00843d', fontSize: 26, fontWeight: 750 }}>
-          Create your account
-        </Typography>
-        <Typography sx={{ color: '#7185a3', fontSize: 13, mt: 0.5, mb: 3.25 }}>
-          Join our pickleball community.
-        </Typography>
+    <Box component="main" className="login-page">
+      <Paper elevation={0} className="login-shell">
+        <AuthWelcome
+          title="Join the game!"
+          description="Create your account to find courts, book games, and keep your pickleball reservations together."
+          features={['Find a court', 'Book a game', 'Play more']}
+        />
 
-        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        <Box component="section" className="login-form-panel" aria-labelledby="register-title">
+          <Box className="login-form-content">
+            <Typography component="h1" id="register-title" className="login-form-title">
+              Create your account
+            </Typography>
+            <Typography className="login-form-subtitle">
+              Join our pickleball community.
+            </Typography>
 
-        <Box component="form" onSubmit={handleSubmit}>
-          <Typography component="label" htmlFor="name" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
-            Full name
-          </Typography>
-          <TextField
-            required
-            fullWidth
-            hiddenLabel
-            size="small"
-            id="name"
-            name="name"
-            autoComplete="name"
-            autoFocus
-            value={formData.name}
-            onChange={(event) => setFormData((current) => ({ ...current, name: event.target.value }))}
-            sx={fieldSx}
-          />
+            {error && <Alert severity="error" className="login-error">{error}</Alert>}
 
-          <Typography component="label" htmlFor="email" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
-            Email address
-          </Typography>
-          <TextField
-            required
-            fullWidth
-            hiddenLabel
-            size="small"
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            value={formData.email}
-            onChange={(event) => setFormData((current) => ({ ...current, email: event.target.value }))}
-            sx={fieldSx}
-          />
+            <Box component="form" onSubmit={handleSubmit} className="login-form register-form">
+              <Typography component="label" htmlFor="name" className="login-field-label">
+                Full name
+              </Typography>
+              <TextField
+                required
+                fullWidth
+                hiddenLabel
+                size="small"
+                id="name"
+                name="name"
+                autoComplete="name"
+                autoFocus
+                value={formData.name}
+                onChange={(event) => setFormData((current) => ({ ...current, name: event.target.value }))}
+                className="login-input register-input"
+              />
 
-          <Typography component="label" htmlFor="password" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
-            Password
-          </Typography>
-          <TextField
-            required
-            fullWidth
-            hiddenLabel
-            size="small"
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            value={formData.password}
-            onChange={(event) => setFormData((current) => ({ ...current, password: event.target.value }))}
-            sx={fieldSx}
-          />
+              <Typography component="label" htmlFor="email" className="login-field-label">
+                Email address
+              </Typography>
+              <TextField
+                required
+                fullWidth
+                hiddenLabel
+                size="small"
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={formData.email}
+                onChange={(event) => setFormData((current) => ({ ...current, email: event.target.value }))}
+                className="login-input register-input"
+              />
 
-          <Typography component="label" htmlFor="confirmPassword" sx={{ display: 'block', mb: 0.65, fontSize: 12, fontWeight: 600 }}>
-            Confirm password
-          </Typography>
-          <TextField
-            required
-            fullWidth
-            hiddenLabel
-            size="small"
-            id="confirmPassword"
-            name="confirmPassword"
-            type="password"
-            autoComplete="new-password"
-            value={formData.confirmPassword}
-            onChange={(event) => setFormData((current) => ({ ...current, confirmPassword: event.target.value }))}
-            sx={fieldSx}
-          />
+              <Typography component="label" htmlFor="password" className="login-field-label">
+                Password
+              </Typography>
+              <TextField
+                required
+                fullWidth
+                hiddenLabel
+                size="small"
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                value={formData.password}
+                onChange={(event) => setFormData((current) => ({ ...current, password: event.target.value }))}
+                className="login-input register-input"
+              />
 
-          <Button
-            type="submit"
-            fullWidth
-            variant="contained"
-            sx={{
-              mt: 0.25,
-              mb: 0.25,
-              py: 1.2,
-              bgcolor: '#00843d',
-              borderRadius: 1.5,
-              fontSize: 12,
-              fontWeight: 700,
-              textTransform: 'none',
-              boxShadow: 'none',
-              '&:hover': { bgcolor: '#006f35', boxShadow: 'none' },
-            }}
-          >
-            Create account
-          </Button>
+              <Typography component="label" htmlFor="confirmPassword" className="login-field-label">
+                Confirm password
+              </Typography>
+              <TextField
+                required
+                fullWidth
+                hiddenLabel
+                size="small"
+                id="confirmPassword"
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                value={formData.confirmPassword}
+                onChange={(event) => setFormData((current) => ({ ...current, confirmPassword: event.target.value }))}
+                className="login-input register-input"
+              />
 
-          <Typography sx={{ mt: 2.25, textAlign: 'center', color: '#7185a3', fontSize: 11.5 }}>
-            Already registered?{' '}
-            <Link component={RouterLink} to="/login" underline="hover" sx={{ color: '#00843d', fontWeight: 700 }}>
-              Sign in
-            </Link>
-          </Typography>
+              <Button type="submit" fullWidth variant="contained" className="login-submit">
+                Create account
+              </Button>
+
+              <Typography className="login-register-prompt">
+                Already registered?{' '}
+                <Link
+                  component={RouterLink}
+                  to="/login"
+                  underline="hover"
+                  className="login-register-link"
+                >
+                  Sign in
+                </Link>
+              </Typography>
+            </Box>
+          </Box>
         </Box>
       </Paper>
 
