@@ -24,7 +24,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBookings } from '../../contexts/BookingContext';
 import { useCourts } from '../../contexts/CourtContext';
-import { api, apiErrorMessage } from '../../services/api';
+import { apiErrorMessage } from '../../services/api';
 
 interface TimeSlot {
   startHour: number;
@@ -44,38 +44,31 @@ const BookCourt = () => {
   const { courtId } = useParams<{ courtId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { addBooking } = useBookings();
+  const { bookings, addBooking } = useBookings();
   const { courts, loading: courtsLoading, error: courtsError } = useCourts();
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(new Date()));
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<TimeSlot | null>(null);
   const [error, setError] = useState('');
   const [bookedSlots, setBookedSlots] = useState<{ startTime: string; endTime: string }[]>([]);
-  const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const court = courts.find((item) => item.id === courtId && item.active);
 
   useEffect(() => {
     if (!courtId || !selectedDate) return;
 
-    let active = true;
-    setAvailabilityLoading(true);
-    setBookedSlots([]);
-    api.get<{ startTime: string; endTime: string }[]>(
-      `/courts/${courtId}/availability`,
-      { params: { date: format(selectedDate, 'yyyy-MM-dd') } },
-    ).then((response) => {
-      if (active) setBookedSlots(response.data);
-    }).catch((requestError: unknown) => {
-      if (active) setError(apiErrorMessage(requestError));
-    }).finally(() => {
-      if (active) setAvailabilityLoading(false);
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [courtId, selectedDate]);
+    const bookingDate = format(selectedDate, 'yyyy-MM-dd');
+    setBookedSlots(bookings
+      .filter((booking) => (
+        booking.courtId === courtId
+        && booking.visitDate.slice(0, 10) === bookingDate
+        && booking.status !== 'rejected'
+      ))
+      .map((booking) => ({
+        startTime: format(new Date(booking.visitDate), 'HH:mm'),
+        endTime: booking.endTime || '',
+      })));
+  }, [courtId, selectedDate, bookings]);
 
   const isSlotAvailable = (date: Date, hour: number) => {
     const start = new Date(date);
@@ -83,8 +76,6 @@ const BookCourt = () => {
     const end = new Date(date);
     end.setHours(hour + 1, 0, 0, 0);
     if (start.getTime() <= Date.now()) return false;
-    if (availabilityLoading || error) return false;
-
     return !bookedSlots.some((slot) =>
       start.getHours() * 60 < minutesFromTime(slot.endTime)
       && end.getHours() * 60 > minutesFromTime(slot.startTime),
@@ -373,9 +364,6 @@ const BookCourt = () => {
                 <Typography sx={{ color: '#7185a3', fontSize: 11.5, mt: 0.4, mb: selectedDate ? 1.5 : 0 }}>
                   {selectedDate ? format(selectedDate, 'EEEE, MMMM d, yyyy') : 'Select a date on the calendar first.'}
                 </Typography>
-                {availabilityLoading && (
-                  <Typography sx={{ color: '#7185a3', fontSize: 11, mb: 1 }}>Checking court availability...</Typography>
-                )}
                 {selectedDate && (
                   <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 0.75 }}>
                     {slotHours.map((hour) => {
@@ -456,7 +444,7 @@ const BookCourt = () => {
               </Box>
               <Button
                 fullWidth
-                disabled={!selectedDate || !selectedSlot || submitting || availabilityLoading}
+                disabled={!selectedDate || !selectedSlot || submitting}
                 onClick={submitBooking}
                 sx={{
                   mt: 2.25,

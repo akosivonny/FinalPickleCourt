@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState } from 'react';
-import { api, AuthUser, clearAuthSession, readAuthSession, saveAuthSession } from '../services/api';
+import { AuthUser, clearAuthSession, readAuthSession, saveAuthSession } from '../services/api';
+import { getLocalUser, loginLocalUser, registerLocalUser } from '../services/localStore';
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -10,42 +11,38 @@ interface AuthContextType {
     email: string;
     password: string;
     passwordConfirmation: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   logout: () => Promise<void>;
-}
-
-interface AuthResponse {
-  data: {
-    user: {
-      id: string | number;
-      name: string;
-      email: string;
-      role: string;
-    };
-    token: string;
-  };
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const normalizeAuthUser = (user: AuthResponse['data']['user']): AuthUser => ({
-  id: String(user.id),
-  name: user.name,
-  email: user.email,
-  role: user.role === 'admin' ? 'admin' : 'customer',
-});
+const readLocalSessionUser = (): AuthUser | null => {
+  const savedUser = readAuthSession()?.user;
+  if (!savedUser) return null;
+
+  const account = getLocalUser(savedUser.id);
+  if (!account || account.status !== 'active') {
+    clearAuthSession();
+    return null;
+  }
+
+  return {
+    id: account.id,
+    name: account.name,
+    email: account.email,
+    role: account.role,
+  };
+};
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(() => readAuthSession()?.user ?? null);
+  const [user, setUser] = useState<AuthUser | null>(readLocalSessionUser);
 
   const login = async (email: string, password: string, remember = true) => {
-    const response = await api.post<AuthResponse>('/login', {
-      email: email.trim().toLowerCase(),
-      password,
-    });
+    const authUser = await loginLocalUser(email, password);
     const session = {
-      user: normalizeAuthUser(response.data.data.user),
-      token: response.data.data.token,
+      user: authUser,
+      token: crypto.randomUUID(),
     };
 
     saveAuthSession(session, remember);
@@ -58,21 +55,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     password: string;
     passwordConfirmation: string;
   }) => {
-    await api.post('/register', {
-      name: userData.name.trim(),
-      email: userData.email.trim().toLowerCase(),
-      password: userData.password,
-      password_confirmation: userData.passwordConfirmation,
-    });
+    const result = await registerLocalUser(userData);
+    return result.isFirstAccount;
   };
 
   const logout = async () => {
-    try {
-      if (readAuthSession()) await api.post('/logout');
-    } finally {
-      clearAuthSession();
-      setUser(null);
-    }
+    clearAuthSession();
+    setUser(null);
   };
 
   return (

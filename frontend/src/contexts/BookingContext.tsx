@@ -3,7 +3,7 @@ import { format } from 'date-fns';
 import emailjs from '@emailjs/browser';
 import { useNotifications } from './NotificationContext';
 import { useAuth } from './AuthContext';
-import { api, apiErrorMessage } from '../services/api';
+import { localCollectionKeys, readLocalCollection, writeLocalCollection } from '../services/localStore';
 
 const EMAILJS_SERVICE_ID = 'service_c9nmkwm';
 const EMAILJS_TEMPLATE_ID = 'template_yaylpcx';
@@ -65,7 +65,7 @@ export const useBookings = () => {
 };
 
 export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { addNotification } = useNotifications();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(false);
@@ -81,10 +81,9 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<Booking[]>('/bookings');
-      setBookings(response.data);
+      setBookings(readLocalCollection<Booking>(localCollectionKeys.bookings, 'bookings'));
     } catch (requestError) {
-      setError(apiErrorMessage(requestError));
+      setError(requestError instanceof Error ? requestError.message : 'Could not load saved bookings.');
       throw requestError;
     } finally {
       setLoading(false);
@@ -97,18 +96,51 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const addBooking = async (newBooking: NewBooking) => {
     const start = new Date(newBooking.visitDate);
-    const result = await api.post<Booking>('/bookings', {
-      courtId: newBooking.courtId,
-      bookingDate: format(start, 'yyyy-MM-dd'),
-      startTime: format(start, 'HH:mm'),
-      endTime: newBooking.endTime,
+    const courts = readLocalCollection<{
+      id: string;
+      name: string;
+      hourlyRate: number;
+      active: boolean;
+    }>(localCollectionKeys.courts, 'courts');
+    const court = courts.find((item) => item.id === newBooking.courtId && item.active);
+    if (!court) throw new Error('This court is no longer available.');
+    if (Number.isNaN(start.getTime()) || start.getTime() <= Date.now()) {
+      throw new Error('Choose a future booking time.');
+    }
+
+    const bookingDate = format(start, 'yyyy-MM-dd');
+    const startTime = format(start, 'HH:mm');
+    const bookings = readLocalCollection<Booking>(localCollectionKeys.bookings, 'bookings');
+    const overlaps = bookings.some((booking) => {
+      if (booking.courtId !== court.id || booking.visitDate.slice(0, 10) !== bookingDate) return false;
+      if (booking.status === 'rejected') return false;
+      const existingStart = format(new Date(booking.visitDate), 'HH:mm');
+      return startTime < (booking.endTime ?? '')
+        && newBooking.endTime > existingStart;
+    });
+    if (overlaps) throw new Error('That time slot has already been booked.');
+
+    const hours = (minutesFromTime(newBooking.endTime) - minutesFromTime(startTime)) / 60;
+    if (hours <= 0) throw new Error('Choose a valid booking duration.');
+    const booking: Booking = {
+      id: crypto.randomUUID(),
+      customerName: newBooking.customerName,
+      email: newBooking.email,
+      visitDate: newBooking.visitDate,
       groupSize: newBooking.groupSize,
       purpose: newBooking.purpose,
       specialRequirements: newBooking.specialRequirements,
-    });
-
-    const booking = result.data;
-    setBookings((current) => [booking, ...current]);
+      status: 'pending',
+      courtId: court.id,
+      courtName: court.name,
+      endTime: newBooking.endTime,
+      amount: Math.round(court.hourlyRate * hours * 100) / 100,
+      paymentStatus: 'unpaid',
+      createdAt: new Date().toISOString(),
+    };
+    const updatedBookings = [booking, ...bookings];
+    writeLocalCollection(localCollectionKeys.bookings, updatedBookings);
+    setBookings(updatedBookings);
     addNotification({
       userId: 'admin',
       title: 'New Court Booking',
@@ -123,14 +155,13 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     status: Booking['status'],
     feedback?: string,
   ) => {
-    const response = await api.patch<Booking>(`/bookings/${id}/status`, {
-      status,
-      adminFeedback: feedback,
-    });
-    const updatedBooking = response.data;
-    setBookings((current) => current.map((booking) => (
-      booking.id === id ? updatedBooking : booking
-    )));
+    const currentBookings = readLocalCollection<Booking>(localCollectionKeys.bookings, 'bookings');
+    const booking = currentBookings.find((item) => item.id === id);
+    if (!booking) throw new Error('The selected booking no longer exists in this browser.');
+    const updatedBooking = { ...booking, status, adminFeedback: feedback };
+    const updatedBookings = currentBookings.map((item) => item.id === id ? updatedBooking : item);
+    writeLocalCollection(localCollectionKeys.bookings, updatedBookings);
+    setBookings(updatedBookings);
 
     addNotification({
       userId: updatedBooking.email,
@@ -171,20 +202,26 @@ export const BookingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     );
   };
 
-  const getCustomerBookings = (email: string) => user?.role === 'admin'
-    ? bookings.filter((booking) => booking.email === email)
-    : bookings;
+  const getCustomerBookings = (email: string) =>
+    bookings.filter((booking) => booking.email.toLowerCase() === email.toLowerCase());
   const getAllBookings = () => bookings;
 
   const deleteBooking = async (id: string) => {
-    await api.delete(`/bookings/${id}`);
-    setBookings((current) => current.filter((booking) => booking.id !== id));
+    const updatedBookings = readLocalCollection<Booking>(localCollectionKeys.bookings, 'bookings')
+      .filter((booking) => booking.id !== id);
+    writeLocalCollection(localCollectionKeys.bookings, updatedBookings);
+    setBookings(updatedBookings);
     addNotification({
       userId: 'admin',
       title: 'Booking Deleted',
       message: 'A booking has been deleted from the system.',
       type: 'info',
     });
+  };
+
+  const minutesFromTime = (time: string) => {
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
   };
 
   return (

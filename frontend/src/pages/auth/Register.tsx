@@ -25,6 +25,7 @@ const Register = () => {
   });
   const [error, setError] = useState('');
   const [showSuccess, setShowSuccess] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
 
   const validateForm = () => {
     if (!formData.name.trim() || !formData.email || !formData.password || !formData.confirmPassword) {
@@ -64,7 +65,10 @@ const Register = () => {
     };
 
     try {
-      await register(customerData);
+      const isFirstAccount = await register(customerData);
+      setSuccessMessage(isFirstAccount
+        ? "First account created as this browser's administrator. Redirecting to sign in..."
+        : 'Account created. Redirecting to sign in...');
       setShowSuccess(true);
       window.setTimeout(() => navigate('/login'), 1500);
     } catch (registrationError) {
@@ -104,7 +108,7 @@ const Register = () => {
           Create your account
         </Typography>
         <Typography sx={{ color: '#7185a3', fontSize: 13, mt: 0.5, mb: 3.25 }}>
-          Join our pickleball community.
+          Join our pickleball community. Your data stays in this browser.
         </Typography>
 
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -214,7 +218,7 @@ const Register = () => {
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       >
         <Alert severity="success" sx={{ width: '100%' }}>
-          Account created. Redirecting to sign in...
+          {successMessage}
         </Alert>
       </Snackbar>
     </Box>

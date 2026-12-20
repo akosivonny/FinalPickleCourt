@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { apiErrorMessage } from '../../services/api';
 
 const Login = () => {
   const { login } = useAuth();
@@ -38,8 +39,8 @@ const Login = () => {
     try {
       await login(formData.email, formData.password, rememberMe);
       setShowSuccess(true);
-    } catch {
-      setError('Invalid email or password.');
+    } catch (loginError) {
+      setError(apiErrorMessage(loginError));
     }
   };
 
@@ -70,7 +71,7 @@ const Login = () => {
           Pickleball Club
         </Typography>
         <Typography sx={{ color: '#7185a3', fontSize: 13, mt: 0.5, mb: 3.25 }}>
-          Sign in to manage your court bookings.
+          Sign in to manage bookings saved in this browser.
         </Typography>
 
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}

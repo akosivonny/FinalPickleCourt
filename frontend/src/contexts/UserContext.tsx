@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { User, UserRole } from '../types';
-import { api, apiErrorMessage } from '../services/api';
+import { deleteLocalUser, getLocalUsers, updateLocalUser } from '../services/localStore';
 import { useAuth } from './AuthContext';
 
 interface UserContextType {
@@ -16,29 +16,7 @@ interface UserContextType {
   refreshUsers: () => Promise<void>;
 }
 
-interface ApiUser {
-  id: string | number;
-  name: string;
-  email: string;
-  role: UserRole;
-  status: 'active' | 'inactive';
-  joinDate: string | null;
-  lastLogin: string | null;
-  phone?: string | null;
-  address?: string | null;
-}
-
 const UserContext = createContext<UserContextType | undefined>(undefined);
-
-const mapUser = (user: ApiUser): User => ({
-  ...user,
-  id: String(user.id),
-  status: user.status || 'active',
-  joinDate: user.joinDate || '',
-  lastLogin: user.lastLogin || '',
-  phone: user.phone || undefined,
-  address: user.address || undefined,
-});
 
 export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isAuthenticated } = useAuth();
@@ -56,10 +34,11 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     setError(null);
     try {
-      const response = await api.get<ApiUser[]>('/users');
-      setUsers(response.data.map(mapUser));
+      setUsers(getLocalUsers());
     } catch (requestError) {
-      const message = apiErrorMessage(requestError);
+      const message = requestError instanceof Error
+        ? requestError.message
+        : 'Could not load saved accounts.';
       setError(message);
       throw requestError;
     } finally {
@@ -72,20 +51,20 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [refreshUsers]);
 
   const updateUser = async (id: string, updates: Partial<User>) => {
-    const response = await api.patch<ApiUser>(`/users/${id}`, {
-      name: updates.name,
-      email: updates.email,
-      role: updates.role,
-      status: updates.status,
-      phone: updates.phone,
-      address: updates.address,
-    });
-    const updatedUser = mapUser(response.data);
+    if (id === user?.id && (
+      (updates.status !== undefined && updates.status !== 'active')
+      || (updates.role !== undefined && updates.role !== 'admin')
+    )) {
+      throw new Error('You cannot deactivate or remove your own administrator account.');
+    }
+
+    const updatedUser = updateLocalUser(id, updates);
     setUsers((current) => current.map((item) => item.id === id ? updatedUser : item));
   };
 
   const deleteUser = async (id: string) => {
-    await api.delete(`/users/${id}`);
+    if (id === user?.id) throw new Error('You cannot delete your own account.');
+    deleteLocalUser(id);
     setUsers((current) => current.filter((user) => user.id !== id));
   };
 
